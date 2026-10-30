@@ -9,7 +9,12 @@ def test_trace_api_requires_configured_token(tmp_path, monkeypatch):
     monkeypatch.setenv("RAG_INSPECTOR_TOKEN", "test-secret-token")
     with TestClient(create_app(tmp_path)) as client:
         assert client.get("/api/traces").status_code == 401
-        assert client.get("/api/traces", headers={"Authorization": "Bearer wrong"}).status_code == 401
+        assert (
+            client.get(
+                "/api/traces", headers={"Authorization": "Bearer wrong"}
+            ).status_code
+            == 401
+        )
         response = client.get(
             "/api/traces", headers={"Authorization": "Bearer test-secret-token"}
         )

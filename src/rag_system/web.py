@@ -12,13 +12,28 @@ def create_app(root="var"):
     app = FastAPI(title="RAG System · Trace Inspector")
     db_path = Path(root) / "traces.sqlite3"
     token = os.getenv("RAG_INSPECTOR_TOKEN")
+    if token is not None and (
+        not token
+        or not token.isascii()
+        or not token.isprintable()
+        or any(c.isspace() for c in token)
+    ):
+        raise ValueError(
+            "RAG_INSPECTOR_TOKEN must be a nonempty ASCII token without whitespace"
+        )
 
     def authorize(authorization: str | None = Header(default=None)):
         if token is None:
             return
         scheme, _, supplied = (authorization or "").partition(" ")
-        if scheme.lower() != "bearer" or not secrets.compare_digest(supplied, token):
-            raise HTTPException(status_code=401, detail="Invalid inspector token")
+        if scheme.lower() != "bearer" or not secrets.compare_digest(
+            supplied.encode("utf-8"), token.encode("ascii")
+        ):
+            raise HTTPException(
+                status_code=401,
+                detail="Invalid inspector token",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
 
     def read(sql, parameters=()):
         if not db_path.exists():

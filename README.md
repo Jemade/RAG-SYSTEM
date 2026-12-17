@@ -103,9 +103,13 @@ These are seed probes for anticipated failure modes. They are not claimed to ori
 
 Exact match normalizes case, punctuation and whitespace and compares the entire answer. Open-ended correctness remains `null` when no judge is configured. Judge errors are explicitly reported, never counted as passes. `--min-correctness` fails unless every selected case has a correctness score and the threshold is met. Pipeline and judge errors also cause a nonzero CLI exit. Generation quality and retrieval coverage are distinct signals; a failed exact match can coexist with successful retrieval.
 
+## Inspector API authentication
+
+Set `RAG_INSPECTOR_TOKEN` to a nonempty ASCII token without whitespace (for example, generate one privately with `python -c "import secrets; print(secrets.token_urlsafe(32))"`) to require `Authorization: Bearer <token>` on `/api/traces` and `/api/traces/{trace_id}`. This protects the trace JSON endpoints but **the bundled browser inspector does not yet provide a token entry flow**; it will show a loading error when this variable is set. For now use a trusted local deployment or a properly configured authenticating reverse proxy for a remote interface. This is not multi-user authorization or tenant isolation.
+
 ## Operation and privacy
 
-The inspector binds to localhost and has no authentication. Keep it local; public access requires authentication, authorization and a deployment design. Raw traces contain queries and document text. Do not ingest secrets or sensitive documents casually; apply your own retention and deletion policy to `var/traces.sqlite3`. Exception traces store exception types rather than provider messages to reduce accidental secret exposure. This does not redact sensitive text supplied in a query or corpus.
+The inspector binds to localhost and is unauthenticated unless `RAG_INSPECTOR_TOKEN` is explicitly configured. Keep it local by default; public access also requires TLS, appropriate authorization and a deployment design. Raw traces contain queries and document text. Do not ingest secrets or sensitive documents casually; apply your own retention and deletion policy to `var/traces.sqlite3`. Exception traces store exception types rather than provider messages to reduce accidental secret exposure. This does not redact sensitive text supplied in a query or corpus.
 
 Qdrant local mode allows one process to own its directory. Run ingestion and queries sequentially against a given root. The inspector reads SQLite only and can run alongside the CLI. Re-ingestion writes a new vector collection before atomically switching the manifest, then removes old collections. Use separate roots for demo and semantic indexes. This is a local, single-user product; distributed serving, enterprise access controls and large-scale ingestion are future work.
 

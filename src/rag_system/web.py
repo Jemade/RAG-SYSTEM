@@ -1,14 +1,39 @@
 import json
+import os
+import secrets
 import sqlite3
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import HTMLResponse
 
 
 def create_app(root="var"):
     app = FastAPI(title="RAG System · Trace Inspector")
     db_path = Path(root) / "traces.sqlite3"
+    token = os.getenv("RAG_INSPECTOR_TOKEN")
+    if token is not None and (
+        not token
+        or not token.isascii()
+        or not token.isprintable()
+        or any(c.isspace() for c in token)
+    ):
+        raise ValueError(
+            "RAG_INSPECTOR_TOKEN must be a nonempty ASCII token without whitespace"
+        )
+
+    def authorize(authorization: str | None = Header(default=None)):
+        if token is None:
+            return
+        scheme, _, supplied = (authorization or "").partition(" ")
+        if scheme.lower() != "bearer" or not secrets.compare_digest(
+            supplied.encode("utf-8"), token.encode("ascii")
+        ):
+            raise HTTPException(
+                status_code=401,
+                detail="Invalid inspector token",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
 
     def read(sql, parameters=()):
         if not db_path.exists():
@@ -16,7 +41,7 @@ def create_app(root="var"):
         with sqlite3.connect(f"file:{db_path.resolve()}?mode=ro", uri=True) as db:
             return db.execute(sql, parameters).fetchall()
 
-    @app.get("/api/traces")
+    @app.get("/api/traces", dependencies=[Depends(authorize)])
     def traces():
         return [
             {"id": row[0], "created": row[1], **json.loads(row[2])}
@@ -25,7 +50,7 @@ def create_app(root="var"):
             )
         ]
 
-    @app.get("/api/traces/{trace_id}")
+    @app.get("/api/traces/{trace_id}", dependencies=[Depends(authorize)])
     def trace(trace_id: str):
         rows = read("SELECT payload FROM traces WHERE id=?", (trace_id,))
         if not rows:

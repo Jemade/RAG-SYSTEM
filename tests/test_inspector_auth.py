@@ -40,6 +40,8 @@ def test_invalid_token_configuration_fails_closed(tmp_path, monkeypatch, token):
 def test_non_ascii_authorization_is_rejected(tmp_path, monkeypatch):
     monkeypatch.setenv("RAG_INSPECTOR_TOKEN", "test-secret-token")
     with TestClient(create_app(tmp_path)) as client:
-        response = client.get("/api/traces", headers=[(b"authorization", b"Bearer \xff")])
+        response = client.get(
+            "/api/traces", headers=[(b"authorization", b"Bearer \xff")]
+        )
         assert response.status_code == 401
         assert response.headers["WWW-Authenticate"] == "Bearer"
